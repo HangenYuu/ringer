@@ -77,6 +77,9 @@ def build_callbacks(
             save_weights_only=True,
             mode="min",
         ),
+        pl.callbacks.ModelCheckpoint(
+            dirpath=out_dir / "models/last", save_last=True, save_top_k=0
+        ),
         pl.callbacks.LearningRateMonitor(logging_interval="epoch"),
     ]
 
@@ -121,6 +124,7 @@ def train(
     mask_noise_for_features: Optional[List[str]] = None,
     # Model architecture
     restart_dir: Optional[Union[str, Path]] = None,  # Restart from checkpoint
+    resume: bool = False,  # Resume full training state from out_dir/models/last/last.ckpt
     time_encoding: bert_for_diffusion.TIME_ENCODING = "gaussian_fourier",
     num_hidden_layers: int = 3,
     hidden_size: int = 24,
@@ -163,7 +167,8 @@ def train(
     assert data_dir
     data_dir = Path(data_dir)
     out_dir = Path(out_dir)
-    record_args(func_args, out_dir, overwrite=overwrite)
+    if not resume:
+        record_args(func_args, out_dir, overwrite=overwrite)
 
     # Get datasets and wrap them in data_loaders
     dsets = data_loading.get_datasets(
@@ -318,6 +323,7 @@ def train(
         model=model,
         train_dataloaders=data_loaders["train"],
         val_dataloaders=data_loaders["validation"],
+        ckpt_path=str(out_dir / "models/last/last.ckpt") if resume else None,
     )
 
 
@@ -326,6 +332,7 @@ def train_from_config(
     config: str = typer.Argument(..., help="JSON file containing training parameters"),
     out_dir: str = typer.Option("results", help="Directory to write model training outputs to"),
     restart_dir: str = typer.Option(None, help="Directory to restart from"),
+    resume: bool = typer.Option(False, help="Resume from models/last/last.ckpt in out-dir"),
     wandb_run: str = typer.Option(None, help="Run name for WandB logging"),
     ncpu: int = typer.Option(multiprocessing.cpu_count(), help="Number of workers"),
     ngpu: int = typer.Option(-1, help="Number of GPUs to use (-1 for all)"),
@@ -366,6 +373,7 @@ def train_from_config(
         {
             "out_dir": out_dir,
             "restart_dir": restart_dir,
+            "resume": resume,
             "overwrite": overwrite,
             "ncpu": ncpu,
             "ngpu": ngpu,

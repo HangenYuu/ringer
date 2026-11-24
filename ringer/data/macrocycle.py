@@ -69,6 +69,10 @@ class MacrocycleInternalCoordinateDataset(Dataset):
         """
         super().__init__()
 
+        if split is not None and (Path(data_dir) / split).is_dir():
+            data_dir = Path(data_dir) / split
+            split_sizes = {"train": (1, 0, 0), "validation": (0, 1, 0), "test": (0, 0, 1)}[split]
+
         # gather files
         self.data_src = str(data_dir)
         fnames = self.__get_fnames(Path(data_dir))
